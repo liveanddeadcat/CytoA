@@ -139,11 +139,9 @@ cyto_plot(gs,
 
 cyto_plot(gs, 
           parent = "T cells",
-          alias = "CD3+HLADRlow",
           channels = c("CD8_unmixed_BUV496_unmixed_c", "CD39 BV480_unmixed_c"),
           label = FALSE,
           border_line_width = 0.7,
-          gate_line_col = "black",
           gate_line_width = 3,
           axes_text_font = 1)
 
@@ -244,20 +242,6 @@ p <- ggpairs(
   upper = list(continuous = wrap("cor", size = 3))
 )
 ggsave("./plots/CD4_nxn.png",p, width=25, height=25,unit="in")
-
-
-# 
-# # Save full gating scheme as a PDF
-# cyto_plot_gating_scheme(gs,
-#                         back_gate = FALSE,
-#                         gate_track = FALSE,
-#                         save_plot = TRUE,
-#                         export = "ols_unmixed_Gating-Strategy.pdf")
-
-# Save the gating set object
-cyto_save(gs, save_as = "20260528_ols_lymphAF_vagUM105")
-# read the saved gs.
-gs <- cyto_load(path="20260528_ols_lymphAF_vagUM105")
 
 # 20260425 Look at the values
 cd4_df <- as.data.frame(cd4_df)
