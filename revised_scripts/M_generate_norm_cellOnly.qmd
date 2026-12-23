@@ -1,0 +1,139 @@
+---
+11---
+title: "unmixing"
+format: html
+editor: visual
+---
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+```{r setup, include=FALSE}
+library(flowCore)
+library(ggplot2)
+library(tidyr)
+library(purrr)
+library(dplyr)
+library(flowSpectrum)
+library(pheatmap)
+library(LilSpecUnmixR)
+library(tilting)
+library(data.table)
+library(corrplot)
+library(proxy)
+set.seed(233)
+theme_set(theme_bw())
+```
+
+#### Load ref controls
+
+```{r, message=FALSE,warning=FALSE}
+refs <- load_reference(ref_dir = "./ref controls cell only", dir_name_replace = "./ref controls cell only/", af_dir = "./af", change_order=TRUE)
+
+```
+
+#### Build the spectral signature matrix
+
+```{r, message=FALSE,warning=FALSE}
+M <- M_generate(df=refs[[1]],refs = refs[[2]])
+```
+
+#### Normalisation
+
+```{r}
+#L2 normalisation
+l2 <- tilting::col.norm(M)
+m_l2<- sweep(M, MARGIN = 2, STATS = l2, FUN = "/")
+```
+
+#### Visualisation of cosine similarity and VIF
+
+```{r, fig.height=10, fig.width=10}
+# Calculate M^T
+m_l2 <- as.data.table(m_l2)
+m_t <- transpose(m_l2)
+m_l2 <- as.matrix(m_l2)
+m_t <- as.matrix(m_t)
+rownames(m_t)<- colnames(m_l2)
+
+#(M^T M)^(-1)
+mtm_1 <- solve(m_t %*% m_l2)
+rownames(mtm_1) <- colnames(mtm_1)
+
+# M^TM
+mtm <- m_t %*% m_l2
+
+# plotting of paired cosine simil as M^TM (L2 normed)
+mtm[upper.tri(mtm)] <- NA
+mtm %>%
+  reshape2::melt() %>%
+  ggplot(aes(x = Var2, y = Var1, fill = value)) +
+  geom_tile(color = "white", linewidth = 0.5) + 
+    geom_text(data = ~ subset(.x, !is.na(value)),
+            aes(label = sprintf("%.2f", value)),
+            colour = "black", size = 3)+
+  scale_fill_gradient2(
+    low = "white",
+    mid = "grey",
+    high = "blue",
+    midpoint = 0,
+    limits = c(0, max(mtm)),
+    na.value = "transparent",
+    oob = scales::squish
+  ) +
+  coord_fixed() + # square tiles
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1),
+    panel.grid = element_blank()
+  ) +
+  labs(fill = "Value", x = NULL, y = NULL)
+```
+
+```{r}
+# extract VIF under L2 normalisation
+vif = diag(mtm_1)
+
+# plotting
+vif_df <- data.frame(name = names(vif), value = vif)
+
+ggplot(vif_df, aes(name, value)) +
+  geom_col(fill = "darkgrey", colour = "black") +
+  expand_limits(y = max(vif_df$value) * 1.1)+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = , face = "bold"))+
+  xlab("Marker-fluorophores")+
+  ylab("Variance inflation factor")
+```
+
+#### Condition number and effective rank % (Bartek 2025)
+
+```{r}
+# L1 normalisation of M
+l1 <- colSums(abs(M))
+l1_m <- sweep(M, MARGIN = 2, STATS = l1, FUN = "/")
+
+# effective rank %
+s <- svd(l1_m)$d
+p <- s/sum(s)
+E_m <- exp(-sum(p*log(p)))
+
+# effective rank percentage of the full panel
+E_m_per <- E_m/22 #86.8%
+
+# condition number exact form
+max(s) / min(s) #11.66
+
+# FIM
+l1_m <- as.data.table(l1_m)
+l1m_t <- transpose(l1_m)
+l1_m <- as.matrix(l1_m)
+l1m_t <- as.matrix(l1m_t)
+rownames(l1m_t)<- colnames(l1_m)
+fim <- l1m_t %*% l1_m
+
+# Information efficiency - insensitive to scaling, number of fluorophores or detectors of M from cosine simil matrix
+det(mtm)^(1/22) #0.64
+
+
+```
