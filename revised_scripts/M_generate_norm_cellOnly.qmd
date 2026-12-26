@@ -119,10 +119,10 @@ p <- s/sum(s)
 E_m <- exp(-sum(p*log(p)))
 
 # effective rank percentage of the full panel
-E_m_per <- E_m/22 #86.8%
+E_m_per <- E_m/22 #85.25%
 
 # condition number exact form
-max(s) / min(s) #11.66
+max(s) / min(s) #14.71
 
 # FIM
 l1_m <- as.data.table(l1_m)
@@ -133,7 +133,8 @@ rownames(l1m_t)<- colnames(l1_m)
 fim <- l1m_t %*% l1_m
 
 # Information efficiency - insensitive to scaling, number of fluorophores or detectors of M from cosine simil matrix
-det(mtm)^(1/22) #0.64
+mtm <- m_t %*% m_l2
+det(mtm)^(1/22) #0.58
 
 
 ```
